@@ -270,11 +270,12 @@ def growth_policy(manifest, ref, allowed, used):
     """A table grown past the upper row bound fails, unless `allowed` has it with exactly
     these two counts (#274): once the reference has the new count, the approval is spent.
     Approvals that applied are added to `used`, for gate.json."""
-    previous = {f"{t['schema']}.{t['table']}": t["row_count"] for t in ref["tables"]} if ref else {}
-    for t in manifest["tables"]:
-        name, n = f"{t['schema']}.{t['table']}", t["row_count"]
-        n_ref = previous.get(name)
-        if n_ref and n > ROW_BOUNDS[1] * n_ref:
+    have = {f"{t['schema']}.{t['table']}": t["row_count"] for t in manifest["tables"]}
+    # every reference entry, as cdsci.publish.gate does: a table listed twice is checked twice
+    for t in ref["tables"] if ref else ():
+        name, n_ref = f"{t['schema']}.{t['table']}", t["row_count"]
+        n = have.get(name)
+        if n is not None and n_ref and n > ROW_BOUNDS[1] * n_ref:
             approved = (name, n_ref, n) in allowed
             if approved:
                 used[name] = {"from": n_ref, "to": n}

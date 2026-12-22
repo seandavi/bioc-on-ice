@@ -220,6 +220,16 @@ def test_an_approved_row_growth_passes_and_is_recorded(tmp_path, monkeypatch, ca
     gate.cdsci.publish.gate.check_proof(proof.parent)  # still certifies the manifest
 
 
+def test_growth_is_checked_against_every_reference_entry(tmp_path, monkeypatch):
+    argv, _ = _grown(tmp_path)
+    path = tmp_path / "ref" / "manifest.json"
+    manifest = json.loads(path.read_text())
+    (table,) = [t for t in manifest["tables"] if t["table"] == "pubmed__article"]
+    manifest["tables"].append(table | {"row_count": 50})
+    path.write_text(json.dumps(manifest))
+    assert _run(monkeypatch, *argv) == 1
+
+
 def test_two_approved_row_growths(tmp_path, monkeypatch):
     argv, proof = _grown(tmp_path, taxon=(30, 60))
     assert _run(monkeypatch, *argv, *GROWTH) == 1  # the other table's growth is not approved
