@@ -191,4 +191,67 @@ def test_an_allowed_column_change_still_fails_row_bounds(tmp_path, monkeypatch, 
     assert _run(monkeypatch, *argv, "--allow-column-change", "annotation.pubmed__article") == 1
     out = capsys.readouterr().out
     assert "  ok    columns_unchanged  (column change allowed:" in out
-    assert "  FAIL  row_count_growth  (50 rows, reference 5, bounds (0.9, 1.5))" in out
+    assert "  warn  row_count_growth  (50 rows, reference 5, bounds (0.9, 1.5))" in out
+    assert "  FAIL  row_growth_allowed  (5 -> 50 rows, not approved)" in out
+
+
+# #274: owner-approved growth of one table past the row bound, by its exact two counts.
+PUBMED = "SELECT i::VARCHAR AS pmid FROM range({n}) t(i)"
+GROWTH = ("--allow-row-growth", "annotation.pubmed__article=5:50")
+
+
+def _grown(tmp_path, pubmed=(5, 50), taxon=(30, 30)):
+    bundles = [_bundle(tmp_path / d, release, {
+        "annotation.pubmed__article": PUBMED.format(n=pubmed[i]),
+        "annotation.signature_taxon": SIGNATURE_TAXON.format(n=taxon[i]),
+        "provenance.release": PROVENANCE.format(n=1)})
+        for i, (d, release) in enumerate([("ref", "2026-10-31"), ("candidate", "2026-11-01")])]
+    return ["--release", str(bundles[1]), "--reference", str(bundles[0])], bundles[1] / gate.GATE_FILE
+
+
+def test_an_approved_row_growth_passes_and_is_recorded(tmp_path, monkeypatch, capsys):
+    argv, proof = _grown(tmp_path)
+    assert _run(monkeypatch, *argv) == 1
+    assert not proof.exists()
+    assert _run(monkeypatch, *argv, *GROWTH) == 0
+    assert "  ok    row_growth_allowed  (5 -> 50 rows, owner approval)" in capsys.readouterr().out
+    assert json.loads(proof.read_text())["row_count_changes"] == {
+        "annotation.pubmed__article": {"from": 5, "to": 50}}
+    gate.cdsci.publish.gate.check_proof(proof.parent)  # still certifies the manifest
+
+
+def test_growth_is_checked_against_every_reference_entry(tmp_path, monkeypatch):
+    argv, _ = _grown(tmp_path)
+    path = tmp_path / "ref" / "manifest.json"
+    manifest = json.loads(path.read_text())
+    (table,) = [t for t in manifest["tables"] if t["table"] == "pubmed__article"]
+    manifest["tables"].append(table | {"row_count": 50})
+    path.write_text(json.dumps(manifest))
+    assert _run(monkeypatch, *argv) == 1
+
+
+def test_two_approved_row_growths(tmp_path, monkeypatch):
+    argv, proof = _grown(tmp_path, taxon=(30, 60))
+    assert _run(monkeypatch, *argv, *GROWTH) == 1  # the other table's growth is not approved
+    assert _run(monkeypatch, *argv, *GROWTH,
+                "--allow-row-growth", "annotation.signature_taxon=30:60") == 0
+    assert json.loads(proof.read_text())["row_count_changes"] == {
+        "annotation.pubmed__article": {"from": 5, "to": 50},
+        "annotation.signature_taxon": {"from": 30, "to": 60}}
+
+
+@pytest.mark.parametrize("pubmed", [(5, 51), (5, 49), (6, 50), (50, 500), (5, 4)])
+def test_another_jump_in_an_approved_table_fails(tmp_path, monkeypatch, pubmed):
+    argv, proof = _grown(tmp_path, pubmed)
+    assert _run(monkeypatch, *argv, *GROWTH) == 1
+    assert not proof.exists()
+
+
+def test_a_spent_row_growth_approval_is_not_recorded(tmp_path, monkeypatch):
+    argv, proof = _grown(tmp_path, (50, 55))
+    assert _run(monkeypatch, *argv, *GROWTH) == 0
+    assert json.loads(proof.read_text())["row_count_changes"] == {}
+
+
+def test_a_malformed_row_growth_is_refused(tmp_path, monkeypatch):
+    assert _run(monkeypatch, "--release", str(tmp_path), "--allow-row-growth", "raw.x=5") == 2

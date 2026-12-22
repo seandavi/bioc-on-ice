@@ -412,6 +412,9 @@ once by hand with the owner's approval, `gate --allow-schema-change` (dropped
 row-history columns) or `gate --allow-column-change` (any column change), with the
 timer stopped and under the script's lock
 ([one-off procedure](systemd/README.md#one-off-a-release-that-changes-columns-222-183)).
+A table that legitimately grew past the row bounds needs no one-off: the approved
+counts go in `scripts/release.sh` as `gate --allow-row-growth TABLE=FROM:TO`
+([gate recovery](systemd/README.md#recovery)).
 
 ## Acceptance
 

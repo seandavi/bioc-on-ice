@@ -8,10 +8,12 @@ a reference that must be strictly older; gate.json on a pass, bound to manifest.
 sha256 (`bioconice hf-push` pushes only such a bundle). This module is the bioc policy:
 the `TableContract` of every published table (`BUNDLE`, the keys and references the gate
 checks), the exemption list for tables still without one (#208), the row bounds (0.9, 1.5),
-`--allow-schema-change` (named tables may drop the row-history columns, #222) and
-`--allow-column-change` (any column change, #183), both owner-approved and recorded.
+`--allow-schema-change` (named tables may drop the row-history columns, #222),
+`--allow-column-change` (any column change, #183) and `--allow-row-growth` (one table's
+growth between two exact row counts, #274), all owner-approved and recorded.
 """
 
+import json
 from pathlib import Path
 
 import cdsci.publish.gate
@@ -21,7 +23,7 @@ from cdsci.lake.contracts import (
     TableContract,
     TemporalModel,
 )
-from cdsci.publish.gate import GATE_FILE, Check  # noqa: F401 (GATE_FILE re-exported for hf)
+from cdsci.publish.gate import GATE_FILE, ROW_BOUNDS, Check
 from pyiceberg.types import ListType
 
 from . import icite, pubtator3
@@ -257,17 +259,55 @@ def contract_policy(con, manifest, ref):
                         + ("; exempted by caller" if exempt else ""))
 
 
+def row_growth(arg):
+    """`--allow-row-growth`'s TABLE=FROM:TO as (table, reference rows, release rows)."""
+    table, counts = arg.split("=")
+    before, after = counts.split(":")
+    return table, int(before), int(after)
+
+
+def growth_policy(manifest, ref, allowed, used):
+    """A table grown past the upper row bound fails, unless `allowed` has it with exactly
+    these two counts (#274): once the reference has the new count, the approval is spent.
+    Approvals that applied are added to `used`, for gate.json."""
+    have = {f"{t['schema']}.{t['table']}": t["row_count"] for t in manifest["tables"]}
+    # every reference entry, as cdsci.publish.gate does: a table listed twice is checked twice
+    for t in ref["tables"] if ref else ():
+        name, n_ref = f"{t['schema']}.{t['table']}", t["row_count"]
+        n = have.get(name)
+        if n is not None and n_ref and n > ROW_BOUNDS[1] * n_ref:
+            approved = (name, n_ref, n) in allowed
+            if approved:
+                used[name] = {"from": n_ref, "to": n}
+            yield Check(f"{name}.row_growth_allowed", approved, detail=(
+                f"{n_ref} -> {n} rows, " + ("owner approval" if approved else "not approved")))
+
+
 def gate(release: Path, reference: str | None = DEFAULT_REFERENCE,
-         allow_schema_change=(), allow_column_change=()) -> bool:
+         allow_schema_change=(), allow_column_change=(), allow_row_growth=()) -> bool:
     """Print the gate report for the bundle `release` against `reference` (a release base
     URL or directory); True when every required check passes, and then gate.json is in the
     bundle. Tables in `allow_schema_change` may drop row-history columns (owner approval,
     #222); those in `allow_column_change` may change columns in any way (owner approval,
-    #183). Every other check still runs on both."""
+    #183); each (table, reference rows, release rows) in `allow_row_growth` may exceed the
+    upper row bound by exactly that jump (owner approval, #274). Every other check still
+    runs on all of them."""
+    row_changes = {}
+
+    def policy(con, manifest, ref):
+        yield from contract_policy(con, manifest, ref)
+        yield from growth_policy(manifest, ref, allow_row_growth, row_changes)
+
+    # cdsci.publish.gate has one growth bound for all tables: there it only warns
+    # (growth_required=False), and growth_policy is the required check, on every table.
     passed, _ = cdsci.publish.gate.gate(
         release, reference, queries=cdsci.publish.gate.readme_queries(README), catalog="bioc",
         keys=KEYS, references=REFERENCES,
         allow_dropped={t: ROW_HISTORY for t in allow_schema_change},
-        allow_column_change=allow_column_change, extra_checks=contract_policy,
+        allow_column_change=allow_column_change, growth_required=False, extra_checks=policy,
         user_agent=USER_AGENT)
+    if passed:
+        proof = release / GATE_FILE
+        proof.write_text(json.dumps(
+            json.loads(proof.read_text()) | {"row_count_changes": row_changes}, indent=2) + "\n")
     return passed

@@ -83,7 +83,11 @@ release and only prunes.
   bundle and prunes around the release `latest/` serves.
 - **Gate failed**: read the report in the journal. A re-run gates the same
   bundle again. If the cause is in the data, fix it and delete the bundle
-  directory so the re-run rebuilds it.
+  directory so the re-run rebuilds it. If a table legitimately grew past the row
+  bound (`row_growth_allowed` fails) and the owner approves the jump, add
+  `--allow-row-growth TABLE=FROM:TO` with the two counts from the report to
+  `approved_growth` in `scripts/release.sh` (#274). It allows only that jump and
+  is recorded in `gate.json` (`row_count_changes`).
 - **Publish failed or was killed**: the bundle has no `manifest.json` (publish
   removes a stale one first and writes the new one atomically, last), so a
   re-run rebuilds it. A truncated `manifest.json` from an older publish does
