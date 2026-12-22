@@ -39,7 +39,9 @@ def test_release_runs_publish_gate_dry_run_then_apply(tmp_path):
     rc, calls = _run(tmp_path)
     d = tmp_path / f"bioconice-release-{TODAY}"
     assert rc == 0
-    assert calls == [f"publish --out {d}", f"gate --release {d}",
+    assert calls == [f"publish --out {d}",
+                     (f"gate --release {d} --allow-row-growth raw.bugsigdb__full_dump=7425:12086"
+                      " --allow-row-growth annotation.signature_taxon=59486:97105"),
                      f"upload --release {d}", f"upload --release {d} --apply"]
     assert f"done; {tmp_path}/bioconice-release -> {d}" in (
         tmp_path / f"bioconice-release-{TODAY}.log").read_text()
@@ -66,7 +68,7 @@ def test_release_reuses_a_complete_bundle(tmp_path):
     d = _bundle(tmp_path)
     rc, calls = _run(tmp_path)
     assert rc == 0
-    assert calls[0] == f"gate --release {d}"
+    assert calls[0].startswith(f"gate --release {d} ")
 
 
 def test_release_rebuilds_a_bundle_with_a_truncated_manifest(tmp_path):

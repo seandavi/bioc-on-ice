@@ -896,10 +896,14 @@ the lake's types: `bioconice gate --allow-column-change TABLE…` lets the named
 tables add, remove, rename, retype or reorder columns, and records the exact
 change (added and removed columns with their types, retyped ones old → new type,
 whether the order changed) in the report and in `gate.json` (`column_changes`).
-Every other check still runs on those tables, and the weekly release passes
-neither flag. A pass leaves `gate.json` in the bundle, bound to its
-`manifest.json` by sha256; only a bundle with a matching one is copied to Hugging
-Face.
+The weekly release passes neither flag. When a source legitimately grows past the
+bounds, `bioconice gate --allow-row-growth TABLE=FROM:TO` (#274) lets one table
+grow from exactly FROM rows in the reference to exactly TO in the bundle, and
+records it in `gate.json` (`row_count_changes`). The weekly release may pass this
+one: the approval no longer matches once the new count is published. Every other
+check still runs on the tables a flag names. A pass leaves `gate.json` in the
+bundle, bound to its `manifest.json` by sha256; only a bundle with a matching one
+is copied to Hugging Face.
 
 **Archive rule.** The Iceberg tables of a source keep their `valid_from` /
 `valid_to` rows only until the source moves to dataset releases, then receive

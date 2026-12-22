@@ -17,6 +17,12 @@
 # `upload --prune-only --apply` (an earlier prune may have failed).
 set -euo pipefail
 
+# Row-count jumps the owner approved, by exact counts (reference:release). One stops
+# matching once latest/ has the new count, and its line can then be deleted.
+approved_growth=(
+  --allow-row-growth raw.bugsigdb__full_dump=7425:12086  # BugSigDB v1.4.0, #274
+  --allow-row-growth annotation.signature_taxon=59486:97105  # its taxon members, same version
+)
 public=https://data.bioconice.cancerdatasci.org
 today=$(date -u +%F)
 dir=${TMPDIR:?set TMPDIR to scratch with room for a bundle (~94 GB)}/bioconice-release-$today
@@ -45,7 +51,7 @@ else
   bioconice publish --out "$dir"
 fi
 log "gate against latest/ (release $latest)"
-bioconice gate --release "$dir"
+bioconice gate --release "$dir" "${approved_growth[@]}"
 log "upload, dry run"
 bioconice upload --release "$dir"
 log "upload --apply"
