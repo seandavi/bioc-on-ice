@@ -50,3 +50,4 @@ revisited; say by whom and where).
 | [0014](0014-public-releases-are-parquet-plus-duckdb-views.md) | Public releases are Parquet + DuckDB views | Accepted; retention amended by 0016 |
 | [0015](0015-sources-write-to-cdsci-lake-products-derive-at-release.md) | Sources write to cdsci-lake; the product derives at release time | Accepted |
 | [0016](0016-release-cadence-weekly-r2-monthly-hf.md) | Release cadence: weekly on R2, monthly on Hugging Face | Accepted |
+| [0017](0017-per-source-resource-tables.md) | Resources live in per-source tables, not one universal catalog | Accepted |

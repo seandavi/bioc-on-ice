@@ -543,40 +543,35 @@ Namespace:
 resource
 ```
 
-## resource
+## Per-source resource tables
 
-A universal catalog entry.
-
-```sql
-resource
---------
-resource_id
-title
-description
-type
-format
-uri
-size
-checksum
-license
-provider
-created
-```
-
-Types:
+There is no universal `resource` table (ADR-0017). Each catalog that references
+objects lands its own tables, named `resource.<source>__<entity>`, keyed on the
+upstream's own identifier and declared like every other table (ADR-0003):
 
 ```
-fasta
-fastq
-bam
-cram
-zarr
-tiledb
-parquet
-iceberg
-bigwig
-hdf5
+resource.cellxgene__dataset       resource.eqtlcatalogue__dataset
+resource.encode__experiment       resource.encode__file
+resource.bedbase__bedfile         resource.bedbase__bedset
 ```
+
+Each such table MUST:
+
+* carry each referenced object as a typed URI column named for what it points
+  at (`h5ad_uri`, `sumstats_uri`, `s3_uri`), never a generic `uri` qualified by
+  a sibling `type` column, with size and checksum beside it where the upstream
+  publishes them;
+* reference the object and never land it;
+* put every multi-valued field in `resource_relationship`, below;
+* version its rows with the source's release, while the object it points at is
+  immutable and identified by URI plus checksum.
+
+A companion file at a fixed suffix (a `.tbi` beside a tabix file) is stated in
+its URI column's doc; a companion with its own URI is its own column. Internal
+structure (array axes), a companion-file child table, access shape
+(range-readable or not) and a shared assembly key are deferred until a source
+needs them (ADR-0017). A cross-source view, if one is wanted, is derived at
+release time, not written.
 
 ---
 
@@ -659,42 +654,18 @@ platform
 
 # Large Data Integration
 
-biocOnIce does not ingest:
-
-```
-sample.fastq.gz
-```
-
-Instead:
+biocOnIce does not ingest FASTQ, BAM, H5AD, Zarr, TileDB or any other large
+object. It records where the object is, in a typed column of the source's own
+resource table:
 
 ```sql
-resource
---------
-resource_id
-type = fastq
-uri =
-r2://sra/SRR123.fastq.gz
+resource.cellxgene__dataset.h5ad_uri         -- https://datasets.cellxgene.cziscience.com/<id>.h5ad
+resource.encode__file.s3_uri                 -- s3://encode-public/<path>
+resource.eqtlcatalogue__dataset.sumstats_uri -- ftp://ftp.ebi.ac.uk/<path>.all.tsv.gz (+ .tbi)
 ```
 
-Similarly:
-
-## Zarr
-
-```sql
-resource
---------
-type=zarr
-uri=r2://atlas/cellxgene.zarr
-```
-
-## TileDB
-
-```sql
-resource
---------
-type=tiledb
-uri=r2://spatial/sample1
-```
+A source whose objects are Zarr or TileDB stores follows the same rule
+(`resource.cellxgene__dataset.spatialdata_uri` is the OME-Zarr case).
 
 ---
 
