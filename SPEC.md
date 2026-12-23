@@ -725,6 +725,19 @@ package. Licence is a hard gate assessed **before** any ingest work.
 | **ClinVar** | the canonical fast-moving resource — comprehensive TSV weekly, archived monthly — and Bioconductor ships none of it | NCBI open, attribution requested |
 | **GWAS Catalog** | cheap flat TSV, complete per release, and joins to Open Targets on study accessions | EMBL-EBI terms |
 
+**gnomAD gene constraint** (pLI, LOEUF, missense z; #48) is accepted as CC0
+by the maintainer's decision on 2026-12-23. That decision rests on our reading
+of the terms, and the gnomAD team has not confirmed it. The terms
+(gnomad.broadinstitute.org/policies) dedicate "the primary data from the
+gnomAD exomes and genomes" to CC0 and name only SpliceAI as restricted. The
+constraint file is derived data that no term names, and it has no SpliceAI
+column. Its `mis_pphen.*` columns count PolyPhen-2 "probably damaging"
+missense variants; they are aggregate counts, not PolyPhen scores. No source
+cites the ODbL reading that the closed #27 gave. Only the constraint file is
+in scope; per-variant frequencies are not. It lands in cdsci-lake first
+(ADR-0015, seandavi/cdsci-lake#189), and the release derives it from there.
+If gnomAD says the dedication does not cover this file, the table comes out.
+
 ClinVar MUST be ingested from the tab-delimited comprehensive release, not the
 VCF, which NCBI marks partial. Reproducible pins use the archived monthly
 release; the weekly serves currency.
@@ -738,10 +751,10 @@ Recording these so they are not revisited casually:
   Cancer Gene Census evidence as an indirect route.
 * **DisGeNET** — non-commercial and share-alike; the NC term alone is
   disqualifying for a public catalog.
-* **gnomAD** — ODbL share-alike would propagate to every derived table we
-  publish, and the bundled SpliceAI columns are separately non-commercial.
-  Highest profile of any candidate, so this is a decision to revisit
-  deliberately with a licensing call, not to drift into.
+* **gnomAD per-variant frequencies** — out of scope for size, not licence:
+  a separate and much larger decision than the gene constraint file below.
+  The SpliceAI annotations bundled with the variant files are CC BY-NC 4.0
+  (Illumina) and stay out either way.
 * **dbSNP** — 28 GB of VCF for a resource that moves every year or two; the
   worst effort-to-value ratio on the list, notwithstanding that Bioconductor's
   SNPlocs packages are frozen at build 155.
