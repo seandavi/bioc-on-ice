@@ -48,3 +48,18 @@ def test_a_new_required_column_is_refused(cat, monkeypatch):
     declare(monkeypatch, NestedField(99, "genome_id", StringType(), required=True, doc="Key."))
     with pytest.raises(ValueError, match="rebuild"):
         schemas.create(cat, ID)
+
+
+def test_resource_tables_are_per_source_with_typed_uri_columns():
+    """ADR-0017: no universal resource table. Every resource.* table but the shared
+    relationship table is <source>__<entity>, and no table carries a generic `uri`
+    or `type` column whose meaning hangs on a sibling."""
+    names = [t for t in schemas.TABLES if t.startswith("resource.")]
+    assert "resource.resource" not in names
+    for t in names:
+        if t == "resource.resource_relationship":
+            continue
+        source, sep, entity = t.removeprefix("resource.").partition("__")
+        assert sep and source and entity, t
+        columns = {f.name for f in schemas.TABLES[t].schema.fields}
+        assert not columns & {"uri", "type"}, t
