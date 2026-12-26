@@ -6,6 +6,7 @@ cover what bioc adds: the gate proof first, the YYYY-MM tag, the card, and the C
 import json
 import shutil
 import sys
+from datetime import UTC, datetime
 from types import SimpleNamespace
 
 import duckdb
@@ -114,6 +115,25 @@ def test_an_ungated_bundle_is_refused(gated):
     (gated / gate.GATE_FILE).unlink()
     with pytest.raises(SystemExit, match="no gate.json"):
         hf.hf_push(gated, FakeHub())
+
+
+def test_once_a_month_skips_an_archived_month_and_pushes_an_unarchived_one(gated, tmp_path, capsys):
+    month = datetime.now(UTC).strftime("%Y-%m")
+    hub = FakeHub(tags=[month], files=[".gitattributes"])
+    hf.hf_push(tmp_path / "gone", hub, apply=True, once_a_month=True)  # the bundle is not needed
+    assert hub.calls == [] and f"@{month} already exists" in capsys.readouterr().out
+    hub = FakeHub(tags=["2026-10"], files=[".gitattributes"])
+    hf.hf_push(gated, hub, apply=True, once_a_month=True)
+    assert [c[0] for c in hub.calls] == ["create_repo", "create_commit", "create_tag"]
+
+
+def test_a_cleaned_up_bundle_says_so(tmp_path):
+    (tmp_path / "bundle" / "annotation").mkdir(parents=True)  # the cleanup leaves the directories
+    (tmp_path / "link").symlink_to(tmp_path / "bundle")
+    hub = FakeHub(files=[".gitattributes"])
+    with pytest.raises(SystemExit, match="no bundle to push"):
+        hf.hf_push(tmp_path / "link", hub, apply=True, once_a_month=True)
+    assert hub.calls == []
 
 
 def test_a_proof_for_another_manifest_is_refused(gated):

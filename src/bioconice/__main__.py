@@ -228,6 +228,8 @@ def main():
                     help="bundle directory that passed `bioconice gate` (has gate.json)")
     hp.add_argument("--apply", action="store_true",
                     help="create the repo if needed and push (default: print the plan)")
+    hp.add_argument("--once-a-month", action="store_true",
+                    help="do nothing if this UTC month already has its tag (the weekly timer)")
 
     sub.add_parser("tables", help="list catalog tables")
     args = p.parse_args()
@@ -251,7 +253,8 @@ def main():
         from huggingface_hub import HfApi
 
         from . import hf
-        hf.hf_push(args.release, HfApi(token=hf.hf_token()), apply=args.apply)
+        hf.hf_push(args.release, HfApi(token=hf.hf_token()), apply=args.apply,
+                   once_a_month=args.once_a_month)
         return
 
     if args.cmd == "publish":
