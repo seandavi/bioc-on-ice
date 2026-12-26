@@ -127,7 +127,8 @@ All paths are in [seandavi/omicidx](https://github.com/seandavi/omicidx) at
   `hf://datasets/…@tag/` and offer in-place queries "for a quick look". The
   bioc-on-ice card documents download and local query only.
 - **Timer date.** omicidx fires on the 2nd of each month at 12:00 UTC. The
-  bioc-on-ice push follows the first Sunday release of the month instead.
+  bioc-on-ice push runs every Monday, after the Sunday release, and does nothing once
+  the month has its tag, so a failed first Sunday does not lose the month.
 
 ## Consequences
 

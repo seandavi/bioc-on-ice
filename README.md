@@ -400,8 +400,8 @@ uv run bioconice hf-push --release release/ --apply  # seandavis/bioconice@YYYY-
 not match the manifest sha256s, does nothing if the tag already holds this
 `manifest.json`, and fails if it holds another (a release is never replaced). The
 token is `HF_TOKEN`, else GSM secret `cdsci-huggingface-token` (project
-`cdsci-infra`). `systemd/bioconice-hf-push.{service,timer}` runs it on the
-Monday after each month's first Sunday; the units are not installed yet.
+`cdsci-infra`). `systemd/bioconice-hf-push.{service,timer}` runs it every Monday with
+`--once-a-month`, which does nothing once the month has its tag.
 
 The weekly release (Sundays 00:00 UTC, ADR-0016) runs the four commands above as
 `scripts/release.sh` from a systemd `--user` timer on onclappc02; see
