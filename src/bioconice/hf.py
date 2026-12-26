@@ -17,7 +17,7 @@ GSM, and that only a bundle whose gate.json certifies its manifest.json is pushe
 
 import json
 import os
-from datetime import date
+from datetime import UTC, date, datetime
 from pathlib import Path
 
 import cdsci.publish.hf
@@ -167,9 +167,22 @@ DOIs are not minted. Cite the tag:
 """
 
 
-def hf_push(release: Path, api, repo=REPO, apply=False):
+def hf_push(release: Path, api, repo=REPO, apply=False, once_a_month=False):
     """Push the gated bundle `release` to `repo` as one commit tagged YYYY-MM. Dry run unless
-    `apply`: the plan is printed, and nothing is created or written on Hugging Face."""
+    `apply`: the plan is printed, and nothing is created or written on Hugging Face.
+
+    `once_a_month` (the weekly timer): do nothing, without reading the bundle, if this UTC
+    month already has its tag. The month's first gated release is its archive."""
+    if once_a_month:
+        month = datetime.now(UTC).strftime("%Y-%m")
+        if month in {t.name for t in api.list_repo_refs(repo, repo_type="dataset").tags}:
+            print(f"{repo}@{month} already exists; nothing to do this month")
+            return
+    if not (release / "manifest.json").exists():
+        raise SystemExit(f"{release} ({release.resolve()}): no manifest.json, so no bundle to push. "
+                         "TMPDIR cleanup removes bundles after 7 days: if this is the release "
+                         "symlink, no release has been gated and uploaded since; check "
+                         "bioconice-release.service")
     gate = check_proof(release)
     release_id = json.loads((release / "manifest.json").read_text())["release"]
     tag = date.fromisoformat(release_id).strftime("%Y-%m")

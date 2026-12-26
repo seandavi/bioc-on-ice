@@ -1,4 +1,4 @@
-# Monthly Hugging Face archive (#214, ADR-0016): push the week's gated release bundle to
+# Monthly Hugging Face archive (#214, ADR-0016): push the month's first gated release bundle to
 # hf.co/datasets/seandavis/bioconice as one commit tagged YYYY-MM. Copied from omicidx's
 # systemd/omicidx-hf-release.service. Not installed: copy (not symlink) into
 # ~/.config/systemd/user/ by hand, and start it once before trusting the timer.
@@ -24,7 +24,7 @@ Environment=TMPDIR=/data/davsean/tmp
 # A symlink scripts/release.sh (#213) repoints to each bundle it has gated and uploaded. No gate.json there (the release failed the gate) fails this
 # unit, and OnFailure notifies.
 # NOT `/usr/bin/env uv`: systemd --user PATH lacks ~/.local/bin.
-ExecStart=%h/.local/bin/uv run bioconice hf-push --release /data/davsean/bioconice-release --apply
+ExecStart=%h/.local/bin/uv run bioconice hf-push --release /data/davsean/bioconice-release --once-a-month --apply
 # RuntimeMaxSec= has no effect on Type=oneshot. A bundle is about 57 GB, about 94 GB with
 # PubMed, all uploaded; 12h covers a slow upload. A run that times out is re-run as-is:
 # the upload is Xet-deduplicated and the tag is only created after the commit.

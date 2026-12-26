@@ -8,6 +8,7 @@ onclappc02 are deployment artifacts. The pattern is omicidx's
 | Unit | Runs | Cadence |
 |---|---|---|
 | `bioconice-release` | `scripts/release.sh`: publish → gate → upload dry run → upload `--apply` | Sundays 00:00 UTC ([ADR-0016](../docs/adr/0016-release-cadence-weekly-r2-monthly-hf.md)) |
+| `bioconice-hf-push` | `bioconice hf-push --once-a-month --apply`: the month's first gated release to Hugging Face, tagged `YYYY-MM` | Mondays 12:00 UTC; does nothing once the month has its tag |
 
 ## What the release does
 
@@ -88,6 +89,11 @@ release and only prunes.
   `--allow-row-growth TABLE=FROM:TO` with the two counts from the report to
   `approved_growth` in `scripts/release.sh` (#274). It allows only that jump and
   is recorded in `gate.json` (`row_count_changes`).
+- **`bioconice-hf-push` says "no bundle to push"**: no release has been uploaded
+  in the last 7 days, so the cleanup emptied the last one. Fix the release; the
+  next Monday's run archives it if the month still has no tag. To archive it
+  sooner, or if that Monday is in the next month: `systemctl --user start
+  bioconice-hf-push.service` before the month (UTC) ends.
 - **Publish failed or was killed**: the bundle has no `manifest.json` (publish
   removes a stale one first and writes the new one atomically, last), so a
   re-run rebuilds it. A truncated `manifest.json` from an older publish does
