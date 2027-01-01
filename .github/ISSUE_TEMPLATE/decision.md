@@ -1,7 +1,7 @@
 ---
 name: Decision
 about: A design or policy call that blocks work
-labels: ["status:needs-decision", "wayfinder:grilling"]
+labels: ["needs:human", "wayfinder:grilling"]
 ---
 
 ## Question
